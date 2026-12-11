@@ -1,4 +1,4 @@
-🌿 PlantaCare
+PlantaCare 🌱
 
 Application mobile de détection des maladies des plantes à l’aide de l’intelligence artificielle.
 
@@ -6,15 +6,15 @@ Application mobile de détection des maladies des plantes à l’aide de l’int
 
 PlantaCare est une application mobile développée avec Flutter. Elle permet aux utilisateurs d’analyser des images de feuilles de plantes afin d’obtenir une prédiction sur leur état de santé.
 
-L’application utilise un modèle d’intelligence artificielle intégré, exécuté localement avec TensorFlow Lite.
+L’application utilise un modèle d’intelligence artificielle intégré, exécuté localement grâce à TensorFlow Lite. Aucune connexion à un service externe d’intelligence artificielle n’est nécessaire pour effectuer un diagnostic.
 
 2. Fonctionnalités principales
 
-* Diagnostic intelligent : sélectionner une image depuis la galerie et analyser la plante.
-* Résultat du diagnostic : afficher le nom de la plante, la maladie détectée et le niveau de confiance.
-* Recommandations : proposer des conseils de soins selon le résultat.
-* Historique : consulter les diagnostics précédents.
-* Gestion de l’historique : supprimer un diagnostic ou vider tout l’historique.
+* Diagnostic intelligent : sélectionner une image de feuille depuis la galerie et lancer son analyse.
+* Résultat du diagnostic : afficher la plante identifiée, la maladie prédite et le niveau de confiance du modèle.
+* Recommandations : proposer des conseils de soins en fonction du résultat obtenu.
+* Historique : consulter les diagnostics précédemment effectués.
+* Gestion de l’historique : supprimer un diagnostic ou supprimer tout l’historique.
 
 3. Technologies utilisées
 
@@ -22,26 +22,37 @@ Technologie	Rôle
 Flutter	Développement de l’application mobile
 Dart	Langage de programmation
 TensorFlow Lite	Exécution du modèle d’intelligence artificielle
-Image Picker	Sélection des images
+Image Picker	Sélection des images depuis la galerie
 Hive	Stockage local des diagnostics
-Git / GitHub	Gestion du code source
+Path Provider	Accès au répertoire de stockage de l’application
+Git / GitHub	Gestion et partage du code source
 
-4. Organisation du projet
+4. Architecture et organisation du projet
+
+Le projet utilise une organisation en couches séparant la présentation, la logique métier et l’accès aux données.
 
 lib/
-├── ai_service.dart
 ├── main.dart
 ├── data/
+│   ├── datasources/
+│   │   ├── ai_service.dart
+│   │   └── diagnosis_local_data_source.dart
+│   └── repositories/
+│       └── diagnosis_repository_impl.dart
 ├── domain/
-├── presentation/
-│   ├── pages/
-│   │   ├── home_page.dart
-│   │   ├── diagnosis_page.dart
-│   │   ├── result_page.dart
-│   │   └── history_page.dart
-│   └── widgets/
-└── services/
-    └── diagnosis_history_service.dart
+│   ├── entities/
+│   │   └── diagnosis.dart
+│   ├── repositories/
+│   │   └── diagnosis_repository.dart
+│   └── usecases/
+│       └── diagnosis_usecases.dart
+└── presentation/
+    ├── pages/
+    │   ├── home_page.dart
+    │   ├── diagnosis_page.dart
+    │   ├── result_page.dart
+    │   └── history_page.dart
+    └── widgets/
 assets/
 ├── plantacare_model.tflite
 └── plantacare_labels.json
@@ -55,12 +66,13 @@ docs/
 Prérequis
 
 * Flutter installé.
-* Dart compatible avec la version de Flutter utilisée.
+* Dart compatible avec la version du SDK utilisée.
 * Android Studio ou un environnement de développement compatible.
+* Un émulateur Android ou un appareil Android pour tester l’application.
 
-Étapes
+Étapes d’installation
 
-1. Cloner le dépôt :
+1. Cloner le dépôt GitHub :
 
 git clone https://github.com/mohamed223boop/PlantaCare.git
 
@@ -76,26 +88,37 @@ flutter pub get
 
 flutter run
 
-6. Tests
+6. Tests et analyse du code
 
-Pour exécuter les tests du projet :
+Pour exécuter les tests :
 
 flutter test
 
-Pour analyser le code :
+Pour exécuter les tests avec génération du rapport de couverture :
+
+flutter test --coverage
+
+Pour analyser le code et détecter les erreurs :
 
 flutter analyze
 
 7. Stockage des données
 
-Les résultats des diagnostics sont enregistrés localement à l’aide de Hive. L’application ne nécessite pas de création de compte pour accéder à ses fonctionnalités principales.
+Les diagnostics sont enregistrés localement à l’aide de Hive. Les images associées aux diagnostics sont conservées dans le répertoire de documents de l’application.
 
-8. Équipe
+L’application ne nécessite pas la création d’un compte utilisateur. Les fonctionnalités principales sont accessibles sans authentification.
+
+8. Équipe du projet
 
 Équipe 29
 
 Projet réalisé dans le cadre du mini-projet de développement mobile.
 
+Membres du projet :
+
+- Mohammed Tlaghi  — GitHub : [@mohamed223boop](https://github.com/mohamed223boop)
+- Khaoula Tlaghi — GitHub : [@tlaghikhaoula24-lab](https://github.com/tlaghikhaoula24-lab)
+
 9. Avertissement
 
-Les résultats fournis par le modèle d’intelligence artificielle sont des prédictions indicatives. Ils ne remplacent pas un diagnostic professionnel.
+Les résultats fournis par le modèle d’intelligence artificielle sont des prédictions indicatives. Ils ne remplacent pas l’avis d’un spécialiste en santé des plantes.
