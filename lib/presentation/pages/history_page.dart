@@ -1,7 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+
+import '../../domain/entities/diagnosis.dart';
+import '../../data/datasources/diagnosis_local_data_source.dart';
+import '../../data/repositories/diagnosis_repository_impl.dart';
+import '../../domain/usecases/diagnosis_usecases.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -11,25 +15,20 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<HistoryPage> {
-  late Future<List<Map<String, dynamic>>> _historyFuture;
+  final _repository = DiagnosisRepositoryImpl(
+    DiagnosisLocalDataSource(),
+  );
+
+  late final _getDiagnoses = GetDiagnoses(_repository);
+  late final _deleteDiagnosisUseCase = DeleteDiagnosis(_repository);
+  late final _deleteAllUseCase = DeleteAllDiagnoses(_repository);
+
+  late Future<List<Diagnosis>> _historyFuture;
 
   @override
   void initState() {
     super.initState();
-    _historyFuture = _loadHistory();
-  }
-
-  Future<List<Map<String, dynamic>>> _loadHistory() async {
-    final box = await Hive.openBox('diagnoses');
-
-    return box.keys.toList().reversed.map((key) {
-      final item = Map<String, dynamic>.from(box.get(key) as Map);
-
-      return {
-        ...item,
-        'key': key,
-      };
-    }).toList();
+    _historyFuture = _getDiagnoses();
   }
 
   String _formatDisease(String value) {
@@ -52,9 +51,7 @@ class _HistoryPageState extends State<HistoryPage> {
     return '$day/$month/${date.year}';
   }
 
-  Future<void> _deleteDiagnosis(
-    Map<String, dynamic> diagnosis,
-  ) async {
+  Future<void> _deleteDiagnosis(Diagnosis diagnosis) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -80,29 +77,27 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (confirmed != true) return;
 
-    final box = await Hive.openBox('diagnoses');
-
-    final imageFile = File(diagnosis['imagePath'] as String);
-
     try {
-      if (await imageFile.exists()) {
-        await imageFile.delete();
-      }
-    } catch (_) {}
+      await _deleteDiagnosisUseCase(diagnosis);
 
-    await box.delete(diagnosis['key']);
+      if (!mounted) return;
 
-    if (!mounted) return;
+      setState(() {
+        _historyFuture = _getDiagnoses();
+      });
 
-    setState(() {
-      _historyFuture = _loadHistory();
-    });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Diagnosis deleted successfully.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Diagnosis deleted successfully.'),
-      ),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete diagnosis: $e')),
+      );
+    }
   }
 
   Future<void> _deleteAllDiagnoses() async {
@@ -131,32 +126,27 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (confirmed != true) return;
 
-    final box = await Hive.openBox('diagnoses');
+    try {
+      await _deleteAllUseCase();
 
-    for (final item in box.values) {
-      final diagnosis = Map<String, dynamic>.from(item as Map);
-      final imageFile = File(diagnosis['imagePath'] as String);
+      if (!mounted) return;
 
-      try {
-        if (await imageFile.exists()) {
-          await imageFile.delete();
-        }
-      } catch (_) {}
+      setState(() {
+        _historyFuture = _getDiagnoses();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('All diagnosis history deleted.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete history: $e')),
+      );
     }
-
-    await box.clear();
-
-    if (!mounted) return;
-
-    setState(() {
-      _historyFuture = _loadHistory();
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('All diagnosis history deleted.'),
-      ),
-    );
   }
 
   Widget _buildEmptyState() {
@@ -217,9 +207,7 @@ class _HistoryPageState extends State<HistoryPage> {
       appBar: AppBar(
         title: const Text(
           'Diagnosis History',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: background,
         foregroundColor: darkGreen,
@@ -235,14 +223,12 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<List<Diagnosis>>(
         future: _historyFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(
-                color: green,
-              ),
+              child: CircularProgressIndicator(color: green),
             );
           }
 
@@ -270,17 +256,8 @@ class _HistoryPageState extends State<HistoryPage> {
             itemBuilder: (context, index) {
               final diagnosis = diagnoses[index];
 
-              final imagePath = diagnosis['imagePath'] as String;
-              final disease = diagnosis['disease'] as String;
-              final confidence =
-                  (diagnosis['confidence'] as num).toDouble();
-
-              final date = DateTime.parse(
-                diagnosis['date'] as String,
-              );
-
               final progress =
-                  confidence.clamp(0.0, 1.0).toDouble();
+                  diagnosis.confidence.clamp(0.0, 1.0).toDouble();
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 16),
@@ -305,7 +282,7 @@ class _HistoryPageState extends State<HistoryPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Image.file(
-                        File(imagePath),
+                        File(diagnosis.imagePath),
                         width: 90,
                         height: 100,
                         fit: BoxFit.cover,
@@ -323,15 +300,13 @@ class _HistoryPageState extends State<HistoryPage> {
                         },
                       ),
                     ),
-
                     const SizedBox(width: 14),
-
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _formatDisease(disease),
+                            _formatDisease(diagnosis.disease),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -339,35 +314,28 @@ class _HistoryPageState extends State<HistoryPage> {
                               height: 1.4,
                             ),
                           ),
-
                           const SizedBox(height: 10),
-
                           Text(
-                            'Confidence: ${(confidence * 100).toStringAsFixed(2)}%',
+                            'Confidence: ${(diagnosis.confidence * 100).toStringAsFixed(2)}%',
                             style: const TextStyle(
                               fontSize: 12,
                               color: Colors.black54,
                             ),
                           ),
-
                           const SizedBox(height: 6),
-
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
                             child: LinearProgressIndicator(
                               value: progress,
                               minHeight: 6,
-                              backgroundColor:
-                                  const Color(0xFFE8F5E9),
+                              backgroundColor: const Color(0xFFE8F5E9),
                               valueColor:
                                   const AlwaysStoppedAnimation<Color>(
                                 green,
                               ),
                             ),
                           ),
-
                           const SizedBox(height: 10),
-
                           Row(
                             children: [
                               const Icon(
@@ -377,7 +345,7 @@ class _HistoryPageState extends State<HistoryPage> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                _formatDate(date),
+                                _formatDate(diagnosis.date),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.black45,
@@ -388,7 +356,6 @@ class _HistoryPageState extends State<HistoryPage> {
                         ],
                       ),
                     ),
-
                     IconButton(
                       onPressed: () => _deleteDiagnosis(diagnosis),
                       icon: const Icon(

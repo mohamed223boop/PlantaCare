@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../ai_service.dart';
-import '../../services/diagnosis_history_service.dart';
+import '../../data/datasources/ai_service.dart';
+import '../../domain/entities/diagnosis.dart';
+import '../../data/datasources/diagnosis_local_data_source.dart';
+import '../../data/repositories/diagnosis_repository_impl.dart';
+import '../../domain/usecases/diagnosis_usecases.dart';
 import 'result_page.dart';
 
 class DiagnosisPage extends StatefulWidget {
@@ -18,7 +21,11 @@ class _DiagnosisPageState extends State<DiagnosisPage> {
   File? image;
 
   final AiService _aiService = AiService();
+final _repository = DiagnosisRepositoryImpl(
+  DiagnosisLocalDataSource(),
+);
 
+late final _saveDiagnosis = SaveDiagnosis(_repository);
   bool _isAnalyzing = false;
   bool _modelLoaded = false;
 
@@ -54,11 +61,14 @@ class _DiagnosisPageState extends State<DiagnosisPage> {
 
       final result = _aiService.classifyImage(imageBytes);
 
-      await DiagnosisHistoryService.saveDiagnosis(
-        image: image!,
-        disease: result['label'] as String,
-        confidence: (result['confidence'] as num).toDouble(),
-      );
+      await _saveDiagnosis(
+  Diagnosis(
+    disease: result['label'] as String,
+    confidence: (result['confidence'] as num).toDouble(),
+    imagePath: image!.path,
+    date: DateTime.now(),
+  ),
+);
 
       if (!mounted) return;
 

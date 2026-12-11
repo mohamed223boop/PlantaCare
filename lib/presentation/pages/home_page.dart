@@ -68,7 +68,7 @@ class HomePage extends StatelessWidget {
               const SizedBox(height: 10),
 
               const Text(
-                'Keep your plants\\nhealthy and happy.',
+                'Keep your plants\nhealthy and happy.',
                 style: TextStyle(
                   fontSize: 32,
                   height: 1.2,
